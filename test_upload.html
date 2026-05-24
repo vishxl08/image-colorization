@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Upload</title>
+</head>
+<body>
+    <h1>File Upload Test</h1>
+    <input type="file" id="fileInput" accept="image/*">
+    <button onclick="testUpload()">Upload</button>
+    <div id="result"></div>
+    
+    <script>
+        async function testUpload() {
+            const fileInput = document.getElementById('fileInput');
+            const file = fileInput.files[0];
+            if (!file) {
+                alert('Please select a file');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            try {
+                const response = await fetch('http://localhost:8000/colorize', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                document.getElementById('result').innerHTML = `
+                    <h3>Success!</h3>
+                    <p>Status: ${result.status}</p>
+                    <p>Chroma Score: ${result.chroma_score}</p>
+                    <img src="data:image/png;base64,${result.colorized}" style="max-width: 300px;">
+                `;
+            } catch (error) {
+                document.getElementById('result').innerHTML = `<h3>Error: ${error.message}</h3>`;
+                console.error('Upload error:', error);
+            }
+        }
+    </script>
+</body>
+</html>

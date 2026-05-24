@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ChromaGAN Pro — AI Colorization</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:       #0a0a0c;
+    --bg2:      #111116;
+    --bg3:      #1a1a22;
+    --border:   #2a2a36;
+    --accent:   #c8f135;
+    --accent2:  #7c6dfa;
+    --text:     #e8e8f0;
+    --muted:    #6a6a80;
+    --success:  #3dffa0;
+    --danger:   #ff5e6c;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'IBM Plex Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Grid background ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(200,241,53,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(200,241,53,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none; z-index: 0;
+  }
+
+  header {
+    position: relative; z-index: 10;
+    padding: 2.5rem 4rem 2rem;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+
+  .logo {
+    display: flex; align-items: center; gap: 1rem;
+  }
+
+  .logo-icon {
+    width: 44px; height: 44px;
+    background: var(--accent);
+    border-radius: 10px;
+    display: grid; place-items: center;
+    font-size: 1.3rem;
+  }
+
+  .logo-text {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.4rem; font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .logo-text span { color: var(--accent); }
+
+  .badge {
+    font-size: 0.65rem; font-weight: 500;
+    background: var(--accent2);
+    color: #fff;
+    padding: 0.25rem 0.6rem;
+    border-radius: 4px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .status-dot {
+    display: flex; align-items: center; gap: 0.5rem;
+    font-size: 0.75rem; color: var(--muted);
+  }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--success);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; } 50% { opacity: 0.3; }
+  }
+
+  main {
+    position: relative; z-index: 1;
+    max-width: 1200px; margin: 0 auto;
+    padding: 3rem 2rem;
+  }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2.5rem, 5vw, 4.5rem);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    margin-bottom: 1rem;
+  }
+  h1 em {
+    font-style: normal;
+    color: var(--accent);
+    display: block;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 0.9rem;
+    max-width: 480px;
+    line-height: 1.7;
+    margin-bottom: 3rem;
+  }
+
+  /* ── Upload zone ── */
+  .upload-area {
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    padding: 3rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s;
+    background: var(--bg2);
+    position: relative;
+    overflow: hidden;
+  }
+  .upload-area::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(circle at 50% 0%, rgba(200,241,53,0.05) 0%, transparent 60%);
+    pointer-events: none;
+  }
+  .upload-area:hover, .upload-area.drag-over {
+    border-color: var(--accent);
+    background: var(--bg3);
+    transform: translateY(-2px);
+    box-shadow: 0 0 40px rgba(200,241,53,0.08);
+  }
+  .upload-area input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer;
+  }
+
+  .upload-icon {
+    font-size: 3rem; margin-bottom: 1rem; display: block;
+    filter: grayscale(0.5);
+    transition: transform 0.3s;
+  }
+  .upload-area:hover .upload-icon { transform: scale(1.15) rotate(-5deg); }
+
+  .upload-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.1rem; font-weight: 700;
+    margin-bottom: 0.4rem;
+  }
+  .upload-sub { color: var(--muted); font-size: 0.78rem; }
+
+  /* ── Mode selector ── */
+  .modes {
+    display: flex; gap: 0.75rem;
+    margin: 1.5rem 0;
+    flex-wrap: wrap;
+  }
+
+  .mode-btn {
+    padding: 0.5rem 1.2rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg2);
+    color: var(--muted);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.03em;
+  }
+  .mode-btn:hover { border-color: var(--accent2); color: var(--text); }
+  .mode-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(200,241,53,0.06);
+  }
+
+  /* ── Process button ── */
+  .btn-process {
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem; font-weight: 700;
+    padding: 0.85rem 2.5rem;
+    background: var(--accent);
+    color: #0a0a0c;
+    border: none; border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: -0.01em;
+    margin-top: 1.5rem;
+    display: inline-flex; align-items: center; gap: 0.5rem;
+  }
+  .btn-process:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(200,241,53,0.3); }
+  .btn-process:active { transform: translateY(0); }
+  .btn-process:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* ── Loading bar ── */
+  .progress-wrap {
+    margin-top: 1.5rem;
+    display: none;
+  }
+  .progress-wrap.active { display: block; }
+  .progress-label {
+    font-size: 0.75rem; color: var(--muted);
+    margin-bottom: 0.4rem; display: flex; justify-content: space-between;
+  }
+  .progress-bar {
+    height: 3px; background: var(--border); border-radius: 2px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; background: var(--accent);
+    border-radius: 2px;
+    animation: progress-anim 1.8s ease-in-out infinite;
+    width: 0%;
+  }
+  @keyframes progress-anim {
+    0% { width: 0; margin-left: 0; }
+    50% { width: 70%; margin-left: 0; }
+    100% { width: 0; margin-left: 100%; }
+  }
+
+  /* ── Results grid ── */
+  .results {
+    margin-top: 3rem;
+    display: none;
+  }
+  .results.visible { display: block; }
+
+  .results-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 1.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .results-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.2rem; font-weight: 700;
+  }
+
+  .chroma-badge {
+    display: flex; align-items: center; gap: 0.5rem;
+    font-size: 0.75rem;
+  }
+  .chroma-label { color: var(--muted); }
+  .chroma-val {
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 1rem;
+  }
+
+  .img-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1.5rem;
+  }
+
+  .img-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    transition: all 0.25s;
+    cursor: pointer;
+  }
+  .img-card:hover {
+    border-color: var(--accent2);
+    transform: translateY(-4px);
+    box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+  }
+
+  .img-card img {
+    width: 100%; display: block;
+    aspect-ratio: 1;
+    object-fit: cover;
+    background: var(--bg3);
+  }
+
+  .img-label {
+    padding: 0.75rem 1rem;
+    font-size: 0.72rem;
+    color: var(--muted);
+    display: flex; justify-content: space-between; align-items: center;
+    border-top: 1px solid var(--border);
+    text-transform: uppercase; letter-spacing: 0.08em;
+  }
+
+  .img-label .download {
+    color: var(--accent); cursor: pointer;
+    font-size: 1rem;
+    transition: transform 0.2s;
+  }
+  .img-label .download:hover { transform: scale(1.3); }
+
+  /* ── Comparison strip ── */
+  .comparison-strip {
+    margin-top: 2rem;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .comparison-strip img {
+    width: 100%; display: block;
+  }
+  .comparison-header {
+    padding: 1rem 1.5rem;
+    font-size: 0.75rem; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.08em;
+    border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between;
+  }
+
+  /* ── Error ── */
+  .error-box {
+    background: rgba(255,94,108,0.08);
+    border: 1px solid rgba(255,94,108,0.3);
+    border-radius: 10px;
+    padding: 1rem 1.5rem;
+    font-size: 0.82rem;
+    color: var(--danger);
+    margin-top: 1.5rem;
+    display: none;
+  }
+  .error-box.visible { display: block; }
+
+  /* ── Stats row ── */
+  .stats {
+    display: flex; gap: 2rem;
+    margin-top: 3rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .stat { flex: 1; min-width: 140px; }
+  .stat-val {
+    font-family: 'Syne', sans-serif;
+    font-size: 2rem; font-weight: 800;
+    color: var(--accent);
+  }
+  .stat-label { font-size: 0.72rem; color: var(--muted); margin-top: 0.2rem; text-transform: uppercase; letter-spacing: 0.08em; }
+
+  /* ── Modal lightbox ── */
+  .lightbox {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(0,0,0,0.9);
+    display: none; place-items: center;
+    cursor: pointer;
+  }
+  .lightbox.open { display: grid; }
+  .lightbox img {
+    max-width: 90vw; max-height: 90vh;
+    border-radius: 8px;
+    box-shadow: 0 0 80px rgba(0,0,0,0.8);
+  }
+
+  @media (max-width: 768px) {
+    header { padding: 1.5rem; }
+    main { padding: 2rem 1rem; }
+    h1 { font-size: 2rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🎨</div>
+    <div>
+      <div class="logo-text">Chroma<span>GAN</span> Pro</div>
+    </div>
+    <span class="badge">v2.0</span>
+  </div>
+  <div class="status-dot">
+    <span class="dot"></span>
+    <span id="statusText">Connecting...</span>
+  </div>
+</header>
+
+<main>
+  <h1>Bring old photos<em>back to life.</em></h1>
+  <p class="subtitle">
+    GAN-powered colorization using U-Net generator + PatchGAN discriminator.
+    Edge-guided, attention-enhanced, COCO-trained.
+  </p>
+
+  <!-- Upload -->
+  <div class="upload-area" id="dropZone">
+    <input type="file" id="fileInput" accept="image/*" multiple>
+    <span class="upload-icon">📷</span>
+    <div class="upload-title">Drop image here or click to browse</div>
+    <div class="upload-sub">Supports JPG, PNG, WebP — grayscale or color</div>
+  </div>
+
+  <!-- Mode selector -->
+  <div class="modes">
+    <button class="mode-btn active" data-mode="single">Single Image</button>
+    <button class="mode-btn" data-mode="batch">Batch (up to 8)</button>
+    <button class="mode-btn" data-mode="compare">With Comparison</button>
+  </div>
+
+  <!-- API endpoint -->
+  <div style="margin-top: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+    <span style="font-size: 0.72rem; color: var(--muted);">API:</span>
+    <input id="apiUrl" value="http://localhost:8000" style="
+      font-family: 'IBM Plex Mono', monospace; font-size: 0.75rem;
+      background: var(--bg2); border: 1px solid var(--border);
+      color: var(--text); padding: 0.3rem 0.6rem; border-radius: 6px;
+      width: 240px;
+    ">
+  </div>
+
+  <button class="btn-process" id="processBtn" disabled>
+    <span>⚡</span> Colorize
+  </button>
+
+  <!-- Progress -->
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-label">
+      <span id="progressLabel">Running GAN inference...</span>
+      <span id="progressPct"></span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill"></div></div>
+  </div>
+
+  <!-- Error -->
+  <div class="error-box" id="errorBox"></div>
+
+  <!-- Results -->
+  <div class="results" id="results">
+    <div class="results-header">
+      <div class="results-title">Output</div>
+      <div class="chroma-badge">
+        <span class="chroma-label">Chroma Score</span>
+        <span class="chroma-val" id="chromaScore">—</span>
+      </div>
+    </div>
+
+    <div class="img-grid" id="imgGrid"></div>
+
+    <div class="comparison-strip" id="comparisonStrip" style="display:none;">
+      <div class="comparison-header">
+        <span>Grayscale → Edges → Colorized → Original</span>
+        <span id="downloadComp" style="cursor:pointer; color: var(--accent);">↓ Download</span>
+      </div>
+      <img id="comparisonImg" src="" alt="comparison">
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-val" id="stat-model">54M</div>
+      <div class="stat-label">Generator Params</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val">U-Net</div>
+      <div class="stat-label">Architecture</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val">LAB</div>
+      <div class="stat-label">Color Space</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="stat-device">CPU</div>
+      <div class="stat-label">Inference Device</div>
+    </div>
+  </div>
+</main>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox">
+  <img id="lightboxImg" src="" alt="full">
+</div>
+
+<script>
+const API      = () => document.getElementById('apiUrl').value.replace(/\/$/, '');
+const fileInput = document.getElementById('fileInput');
+const dropZone  = document.getElementById('dropZone');
+const processBtn = document.getElementById('processBtn');
+const progressWrap = document.getElementById('progressWrap');
+const results   = document.getElementById('results');
+const imgGrid   = document.getElementById('imgGrid');
+const errorBox  = document.getElementById('errorBox');
+const lightbox  = document.getElementById('lightbox');
+const lightboxImg = document.getElementById('lightboxImg');
+
+let currentMode = 'single';
+let selectedFiles = [];
+
+// ── Mode buttons ──────────────────────────────────────────
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentMode = btn.dataset.mode;
+    fileInput.multiple = currentMode === 'batch';
+  });
+});
+
+// ── File input ────────────────────────────────────────────
+fileInput.addEventListener('change', e => {
+  selectedFiles = Array.from(e.target.files);
+  if (selectedFiles.length) {
+    processBtn.disabled = false;
+    processBtn.textContent = `⚡ Colorize ${selectedFiles.length > 1 ? `(${selectedFiles.length} images)` : ''}`;
+  }
+});
+
+// ── Drag & Drop ───────────────────────────────────────────
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  selectedFiles = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+  if (selectedFiles.length) {
+    processBtn.disabled = false;
+    processBtn.textContent = `⚡ Colorize${selectedFiles.length > 1 ? ` (${selectedFiles.length})` : ''}`;
+  }
+});
+
+// ── Helpers ───────────────────────────────────────────────
+function showError(msg) {
+  errorBox.textContent = '⚠ ' + msg;
+  errorBox.classList.add('visible');
+}
+function hideError() { errorBox.classList.remove('visible'); }
+
+function makeCard(b64, label, filename) {
+  const card = document.createElement('div');
+  card.className = 'img-card';
+  const img = document.createElement('img');
+  img.src = 'data:image/png;base64,' + b64;
+  img.addEventListener('click', () => openLightbox(img.src));
+
+  const lbl = document.createElement('div');
+  lbl.className = 'img-label';
+  lbl.innerHTML = `<span>${label}</span><span class="download" title="Download">↓</span>`;
+  lbl.querySelector('.download').addEventListener('click', () => downloadImg(b64, filename));
+
+  card.appendChild(img);
+  card.appendChild(lbl);
+  return card;
+}
+
+function downloadImg(b64, filename) {
+  const a = document.createElement('a');
+  a.href = 'data:image/png;base64,' + b64;
+  a.download = filename;
+  a.click();
+}
+
+function openLightbox(src) {
+  lightboxImg.src = src;
+  lightbox.classList.add('open');
+}
+lightbox.addEventListener('click', () => lightbox.classList.remove('open'));
+
+function setProgress(show, label = '') {
+  progressWrap.classList.toggle('active', show);
+  document.getElementById('progressLabel').textContent = label;
+}
+
+// ── Health check ──────────────────────────────────────────
+async function checkHealth() {
+  try {
+    const res  = await fetch(API() + '/health');
+    const data = await res.json();
+    document.getElementById('statusText').textContent = `${data.device.toUpperCase()} — Model Ready`;
+    document.getElementById('stat-device').textContent = data.device.toUpperCase();
+    document.getElementById('stat-model').textContent = data.model_params_M + 'M';
+  } catch {
+    document.getElementById('statusText').textContent = 'API offline (demo mode)';
+  }
+}
+checkHealth();
+
+// ── Process ───────────────────────────────────────────────
+processBtn.addEventListener('click', async () => {
+  if (!selectedFiles.length) return;
+  hideError();
+  processBtn.disabled = true;
+  results.classList.remove('visible');
+  imgGrid.innerHTML = '';
+  document.getElementById('comparisonStrip').style.display = 'none';
+
+  setProgress(true, 'Running GAN inference...');
+
+  try {
+    if (currentMode === 'batch') {
+      await runBatch();
+    } else {
+      await runSingle(currentMode === 'compare');
+    }
+    results.classList.add('visible');
+  } catch (e) {
+    showError(e.message || 'Inference failed. Is the API running?');
+  } finally {
+    setProgress(false);
+    processBtn.disabled = false;
+  }
+});
+
+async function runSingle(withComparison) {
+  const fd = new FormData();
+  fd.append('file', selectedFiles[0]);
+
+  const res  = await fetch(API() + '/colorize', { method: 'POST', body: fd });
+  if (!res.ok) throw new Error(`API error ${res.status}`);
+  const data = await res.json();
+
+  document.getElementById('chromaScore').textContent = (data.chroma_score * 100).toFixed(1) + '%';
+
+  imgGrid.appendChild(makeCard(data.grayscale, 'Grayscale Input', 'grayscale.png'));
+  imgGrid.appendChild(makeCard(data.edges,     'Edge Map',        'edges.png'));
+  imgGrid.appendChild(makeCard(data.colorized, 'Colorized ✨',    'colorized.png'));
+  imgGrid.appendChild(makeCard(data.original,  'Original',        'original.png'));
+
+  if (withComparison && data.comparison) {
+    document.getElementById('comparisonImg').src = 'data:image/png;base64,' + data.comparison;
+    document.getElementById('comparisonStrip').style.display = 'block';
+    document.getElementById('downloadComp').addEventListener('click', () =>
+      downloadImg(data.comparison, 'comparison.png'));
+  }
+}
+
+async function runBatch() {
+  const fd = new FormData();
+  selectedFiles.forEach(f => fd.append('files', f));
+
+  const res  = await fetch(API() + '/colorize/batch', { method: 'POST', body: fd });
+  if (!res.ok) throw new Error(`API error ${res.status}`);
+  const data = await res.json();
+
+  let totalChroma = 0;
+  data.results.forEach(item => {
+    if (item.status === 'success') {
+      imgGrid.appendChild(makeCard(item.colorized, item.filename, `colorized_${item.filename}`));
+      totalChroma += item.chroma_score;
+    }
+  });
+  const avg = totalChroma / data.results.filter(r => r.status === 'success').length;
+  document.getElementById('chromaScore').textContent = (avg * 100).toFixed(1) + '%';
+}
+</script>
+</body>
+</html>
